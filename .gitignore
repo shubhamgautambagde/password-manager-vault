@@ -1,0 +1,7 @@
+config/config.php
+*.sqlite
+storage/private/*
+storage/logs/*
+!storage/private/.gitkeep
+!storage/logs/.gitkeep
+!storage/.gitkeep

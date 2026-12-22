@@ -1,0 +1,170 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VaultKeep — Password Manager Demo Vault</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#070d1a;color:#eef2ff}
+a{color:#7dd3fc}.hero{padding:34px 20px 18px;text-align:center;background:radial-gradient(900px 420px at 50% -10%,#065f4666,transparent),radial-gradient(700px 380px at 85% 0,#1d4ed555,transparent)}
+.hero h1{font-size:clamp(30px,5vw,52px);margin:6px 0;background:linear-gradient(90deg,#fff,#6ee7b7,#93c5fd);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{color:#b8c2e0;max-width:820px;margin:8px auto}.badge{display:inline-block;padding:5px 12px;border:1px solid #ffffff33;border-radius:999px;background:#ffffff14;font-size:13px}
+.warn{max-width:1000px;margin:14px auto 0;background:#dc262622;border:1px solid #f8717188;border-radius:14px;padding:13px 16px;color:#fecaca;text-align:left}
+.wrap{max-width:1180px;margin:0 auto;padding:18px}.grid{display:grid;grid-template-columns:1.2fr .8fr;gap:16px}@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,#ffffff12,#ffffff08);border:1px solid #ffffff22;border-radius:18px;padding:18px;box-shadow:0 18px 50px #0008;margin-bottom:16px}
+button{background:linear-gradient(135deg,#059669,#2563eb);color:#fff;border:0;border-radius:11px;padding:9px 13px;cursor:pointer;font-weight:650;margin:3px}
+button.alt{background:#ffffff1c;border:1px solid #ffffff2e}button:hover{filter:brightness(1.15)}
+input,select{background:#0f1730;color:#fff;border:1px solid #ffffff33;border-radius:10px;padding:9px;width:100%;margin:4px 0 10px}
+label{font-size:13px;color:#c7d2fe}.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.muted{color:#a5b4d4;font-size:13px}.ok{color:#6ee7b7}.bad{color:#fca5a5}
+.item{border:1px solid #ffffff26;border-radius:14px;padding:13px;margin:10px 0;background:#ffffff08}.item code{background:#00000055;padding:3px 8px;border-radius:7px}
+.tag{padding:2px 9px;border-radius:999px;background:#ffffff1e;font-size:12px}.meter{height:10px;background:#ffffff1c;border-radius:99px;overflow:hidden}.meter i{display:block;height:100%;background:linear-gradient(90deg,#dc2626,#f59e0b,#059669);transition:width .3s}
+.price{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}.price b{font-size:28px}ul{padding-left:18px;color:#cbd5f5}
+.toast{position:fixed;right:16px;bottom:16px;background:#111c38;border:1px solid #ffffff33;padding:12px 16px;border-radius:12px;display:none;max-width:90vw;z-index:9}
+footer{text-align:center;color:#8fa0c4;padding:26px}.locked{filter:blur(7px);pointer-events:none;user-select:none}
+</style></head><body>
+<header class="hero"><span class="badge">🔐 Interactive DEMO vault · Fictional sample data only</span>
+<h1>🛡️ VaultKeep Password Manager</h1><p>A zero-knowledge vault: items are encrypted in your browser with AES-GCM, and the server stores ciphertext only — it cannot read your passwords. Try the generator, TOTP codes, and health report below.</p>
+<div class="warn"><b>⚠️ Demo vault — do NOT enter real passwords.</b> Everything here is fictional sample data held <b>in memory only</b>: nothing is saved to browser storage or sent anywhere, and locking or refreshing wipes anything you add. Never store real passwords on a demo or non-HTTPS deployment. Demo master password: <code>demo-master-123</code> (fictional, for this demo only).</div></header>
+<main class="wrap">
+<section class="card"><div class="row"><h2 style="margin:0;flex:1">🔓 Demo vault</h2><span class="tag" id="lockState">Locked</span></div>
+<div class="row"><input id="master" type="password" placeholder="Demo master password (see banner above)" style="flex:1;min-width:240px">
+<button id="unlock">Unlock demo vault</button><button class="alt" id="lock">Lock now</button>
+<label>Auto-lock <select id="autoLock" style="width:120px"><option value="0">Never</option><option value="60">1 minute</option><option value="300" selected>5 minutes</option><option value="900">15 minutes</option></select></label></div>
+<p class="muted">In the full app your real master password never leaves your device: it derives a key (PBKDF2-HMAC-SHA256, 310,000+ iterations) that unwraps a random 256-bit vault key. Forgotten master password = unrecoverable vault; the recovery key shown once at setup is the only escape hatch. Account-password reset restores login only — it cannot recover the vault.</p>
+<div id="vaultArea" class="locked">
+<div class="row"><input id="search" placeholder="Search sample items…" style="flex:1">
+<select id="folder" style="width:170px"><option value="">All folders</option><option>Banking</option><option>Work</option><option>Social</option><option>Shopping</option></select>
+<button class="alt" id="favOnly">★ Favorites</button></div>
+<div id="items"></div>
+<h3>＋ Add a sample item (memory only — use fictional data)</h3>
+<div class="row"><input id="nTitle" placeholder="Title e.g. Sample Bank" style="flex:1"><input id="nUser" placeholder="Username" style="flex:1">
+<input id="nPass" placeholder="Fictional password only!" style="flex:1"><button id="addItem">Add to demo vault</button></div>
+<div class="row"><button class="alt" id="health">🩺 Run health report</button><button class="alt" id="exportBtn">⬇ Encrypted backup (demo)</button></div>
+<div id="healthOut"></div></div></section>
+<div class="grid">
+<section class="card"><h2>🎲 Password generator</h2>
+<label>Length: <span id="lenVal">18</span><input type="range" id="len" min="8" max="40" value="18"></label>
+<div class="row"><label><input type="checkbox" id="cUpper" checked style="width:auto"> A–Z</label>
+<label><input type="checkbox" id="cLower" checked style="width:auto"> a–z</label>
+<label><input type="checkbox" id="cDigits" checked style="width:auto"> 0–9</label>
+<label><input type="checkbox" id="cSymbols" checked style="width:auto"> Symbols</label>
+<label><input type="checkbox" id="cPron" style="width:auto"> Pronounceable</label></div>
+<div class="row"><input id="genOut" readonly style="flex:1;font-family:ui-monospace,monospace"><button id="gen">Generate</button><button class="alt" id="copyGen">Copy</button></div>
+<div class="meter"><i id="meterBar" style="width:0%"></i></div><p class="muted" id="entropy"></p>
+<label>Check a password's strength (type a fictional one — it never leaves this page)<input id="checkPw" type="text" placeholder="e.g. correct-horse-battery-staple-42"></label>
+<p class="muted" id="checkOut"></p></section>
+<section class="card"><h2>⏱️ TOTP authenticator (demo)</h2>
+<p class="muted">Real RFC 6238 codes computed in your browser from a <b>sample</b> secret. The full app stores each item's TOTP secret inside the encrypted vault.</p>
+<p style="font-size:42px;font-weight:800;letter-spacing:6px;margin:8px 0" id="totp">------</p>
+<div class="meter"><i id="totpBar" style="width:100%"></i></div>
+<p class="muted">Sample account: demo@example.com · refreshes every 30 seconds · <span id="totpLeft"></span></p>
+<button class="alt" id="copyTotp">Copy code</button>
+<h3>Not connected (honest labels)</h3><ul>
+<li>Breach checking (Have I Been Pwned): <b>NOT connected</b> — no lookup is performed or claimed. The weak/reused report is computed locally.</li>
+<li>Secure sharing / team vaults: <b>not implemented</b> pending expert security review.</li>
+<li>Email + payments: <b>NOT connected</b> in this build.</li></ul></section></div>
+<section class="price">
+<div class="card"><h3>Free (sample)</h3><b>₹0</b>/month<ul><li>Private vault</li><li>Generator + TOTP</li><li>Encrypted backup</li></ul></div>
+<div class="card"><h3>Premium (sample)</h3><b>₹149</b>/month<ul><li>More storage/devices</li><li>Priority support</li></ul></div>
+<div class="card"><h3>Team (sample)</h3><b>₹499</b>/user/month<ul><li>Team vaults (after security review)</li></ul></div>
+</section><p class="muted">Sample pricing — no payment gateway is connected; nothing can be purchased yet.</p>
+<div id="selftest" class="muted"></div></main>
+<footer>Built by Shubham Bagde · Demo vault: fictional data, memory only, nothing stored</footer><div class="toast" id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(s){const t=$('toast');t.textContent=s;t.style.display='block';setTimeout(()=>t.style.display='none',3600)}
+const SAMPLE=[
+ {title:'Sample Bank (fictional)',user:'demo.user',pass:'River!Stone#4821',folder:'Banking',fav:true,url:'https://example.com'},
+ {title:'Work Email (fictional)',user:'demo@example.com',pass:'correct-horse-42!',folder:'Work',fav:true,url:'https://example.com'},
+ {title:'Social App (fictional)',user:'demo_handle',pass:'sunshine123',folder:'Social',fav:false,url:'https://example.com'},
+ {title:'Shopping Site (fictional)',user:'demo@example.com',pass:'sunshine123',folder:'Shopping',fav:false,url:'https://example.com'},
+ {title:'Cloud Console (fictional)',user:'demo.admin',pass:'Xq7!mZ2#pL9$vR4&',folder:'Work',fav:false,url:'https://example.com'}];
+let items=JSON.parse(JSON.stringify(SAMPLE)),unlocked=false,favFilter=false,lockTimer=null,shown=new Set();
+function strength(pw){let pool=0;if(/[a-z]/.test(pw))pool+=26;if(/[A-Z]/.test(pw))pool+=26;if(/\d/.test(pw))pool+=10;if(/[^A-Za-z0-9]/.test(pw))pool+=33;
+ const bits=pw.length*Math.log2(pool||1);const label=bits<40?'Weak':bits<65?'Fair':bits<90?'Strong':'Excellent';return{bits:Math.round(bits),label}}
+function renderItems(){const q=$('search').value.toLowerCase(),f=$('folder').value;
+ const rows=items.filter(i=>(!f||i.folder===f)&&(!favFilter||i.fav)&&(i.title+' '+i.user).toLowerCase().includes(q));
+ $('items').innerHTML=rows.length?rows.map(i=>{const idx=items.indexOf(i),s=strength(i.pass);
+  return '<div class="item"><div class="row"><b style="flex:1">'+esc(i.title)+'</b><span class="tag">'+esc(i.folder)+'</span>'+
+  '<button class="alt" data-fav="'+idx+'">'+(i.fav?'★':'☆')+'</button></div>'+
+  '<div class="muted">Username: '+esc(i.user)+' · Strength: '+s.label+' (~'+s.bits+' bits)</div>'+
+  '<div class="row"><code>'+(shown.has(idx)?esc(i.pass):'••••••••••••')+'</code>'+
+  '<button class="alt" data-show="'+idx+'">'+(shown.has(idx)?'Hide':'Show')+'</button>'+
+  '<button class="alt" data-copy="'+idx+'">Copy password</button>'+
+  '<a href="'+esc(i.url)+'" target="_blank" rel="noopener"><button class="alt" type="button">Open site</button></a>'+
+  '<button class="alt" data-del="'+idx+'">Delete</button></div></div>'}).join('')
+ :'<p class="muted">No sample items match.</p>';
+ document.querySelectorAll('[data-show]').forEach(b=>b.onclick=()=>{const i=+b.dataset.show;shown.has(i)?shown.delete(i):shown.add(i);renderItems()});
+ document.querySelectorAll('[data-fav]').forEach(b=>b.onclick=()=>{items[+b.dataset.fav].fav=!items[+b.dataset.fav].fav;renderItems()});
+ document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{items.splice(+b.dataset.del,1);shown.clear();renderItems();toast('Sample item deleted from memory')});
+ document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(items[+b.dataset.copy].pass);
+  toast('Copied — clipboard auto-clear will be attempted in 30s (browsers may block clearing an unfocused tab)');
+  setTimeout(async()=>{try{await navigator.clipboard.writeText('')}catch(e){}},30000)}catch(e){toast('Clipboard not available in this browser')}})}
+function setLock(on){unlocked=on;$('vaultArea').classList.toggle('locked',!on);
+ $('lockState').textContent=on?'Unlocked (demo)':'Locked';shown.clear();
+ if(!on){items=JSON.parse(JSON.stringify(SAMPLE));$('healthOut').innerHTML='';renderItems()}
+ clearTimeout(lockTimer);const secs=+$('autoLock').value;
+ if(on&&secs)lockTimer=setTimeout(()=>{setLock(false);toast('Auto-locked. Anything you added was wiped from memory.')},secs*1000)}
+$('unlock').onclick=()=>{if($('master').value!=='demo-master-123'){toast('Wrong demo master password — see the red banner above');return}
+ $('master').value='';setLock(true);toast('Demo vault unlocked (fictional sample data)')};
+$('lock').onclick=()=>{setLock(false);toast('Locked. Added items were wiped; sample data reset.')};
+$('autoLock').onchange=()=>{if(unlocked)setLock(true)};
+$('search').oninput=renderItems;$('folder').onchange=renderItems;
+$('favOnly').onclick=()=>{favFilter=!favFilter;$('favOnly').textContent=favFilter?'★ Favorites (on)':'★ Favorites';renderItems()};
+$('addItem').onclick=()=>{if(!$('nTitle').value.trim()||!$('nPass').value){toast('Title and a fictional password are required');return}
+ items.unshift({title:$('nTitle').value.trim()+' (demo, memory only)',user:$('nUser').value.trim()||'demo',pass:$('nPass').value,folder:'Work',fav:false,url:'https://example.com'});
+ $('nTitle').value=$('nUser').value=$('nPass').value='';renderItems();toast('Added in memory only — lock or refresh to wipe it. Never use a real password here.')};
+$('health').onclick=()=>{const weak=items.filter(i=>strength(i.pass).bits<50);
+ const byPass={};items.forEach(i=>{(byPass[i.pass]=byPass[i.pass]||[]).push(i.title)});
+ const reused=Object.values(byPass).filter(v=>v.length>1);
+ $('healthOut').innerHTML='<div class="item"><b>🩺 Health report (computed locally)</b><br>'+
+ (weak.length?'<span class="bad">Weak:</span> '+weak.map(i=>esc(i.title)).join(', ')+'<br>':'<span class="ok">No weak passwords.</span><br>')+
+ (reused.length?'<span class="bad">Reused:</span> '+reused.map(v=>v.map(esc).join(' + ')).join('; '):'<span class="ok">No reused passwords.</span>')+
+ '<br><span class="muted">Breach checking is NOT connected — no external lookup was performed.</span></div>'};
+$('exportBtn').onclick=async()=>{try{const enc=new TextEncoder();
+ const keyMaterial=await crypto.subtle.importKey('raw',enc.encode('demo-master-123'),'PBKDF2',false,['deriveKey']);
+ const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+ const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},keyMaterial,{name:'AES-GCM',length:256},false,['encrypt']);
+ const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(items)));
+ const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a)));
+ const backup={demo:true,warning:'Encrypted demo backup of fictional sample data. Useless without the master password.',kdf:'PBKDF2-HMAC-SHA256',iterations:310000,salt:b64(salt),iv:b64(iv),ciphertext:b64(ct)};
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(backup,null,2)],{type:'application/json'}));
+ a.download='vaultkeep-demo-backup.json';a.click();toast('Encrypted demo backup downloaded (AES-GCM, PBKDF2 310k)')}
+ catch(e){toast('WebCrypto unavailable — backup needs a secure context (HTTPS or localhost)')}};
+/* generator */
+function rand(n){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n}
+function generate(){const len=+$('len').value;let pw='';
+ if($('cPron').checked){const cons='bcdfghjklmnpqrstvwxz',vow='aeiou';let s='';
+  while(s.length<len-2)s+=cons[rand(cons.length)]+vow[rand(vow.length)];
+  pw=s[0].toUpperCase()+s.slice(1,len-2)+String(rand(90)+10)}
+ else{let pool='';if($('cUpper').checked)pool+='ABCDEFGHJKLMNPQRSTUVWXYZ';if($('cLower').checked)pool+='abcdefghijkmnpqrstuvwxyz';
+  if($('cDigits').checked)pool+='23456789';if($('cSymbols').checked)pool+='!@#$%^&*()-_=+';
+  if(!pool){toast('Pick at least one character class');return}
+  pw=[...Array(len)].map(()=>pool[rand(pool.length)]).join('')}
+ $('genOut').value=pw;const s=strength(pw);
+ $('meterBar').style.width=Math.min(100,s.bits)+'%';
+ $('entropy').textContent='Strength: '+s.label+' · ~'+s.bits+' bits of entropy · generated with crypto.getRandomValues, never sent anywhere'}
+$('gen').onclick=generate;$('len').oninput=e=>$('lenVal').textContent=e.target.value;
+['cUpper','cLower','cDigits','cSymbols','cPron'].forEach(id=>$(id).onchange=generate);
+$('copyGen').onclick=async()=>{try{await navigator.clipboard.writeText($('genOut').value);toast('Generated password copied')}catch(e){$('genOut').select();toast('Select and copy manually')}};
+$('checkPw').oninput=e=>{const v=e.target.value;if(!v){$('checkOut').textContent='';return}const s=strength(v);
+ $('checkOut').innerHTML='Strength: <b>'+s.label+'</b> · ~'+s.bits+' bits (checked locally, nothing stored or sent)'};
+/* TOTP (sample secret: ASCII "12345678901234567890", RFC 4226 test vector) */
+async function totp(){try{const secret=new TextEncoder().encode('12345678901234567890');
+ const counter=Math.floor(Date.now()/30000);const buf=new ArrayBuffer(8);new DataView(buf).setUint32(4,counter);
+ const key=await crypto.subtle.importKey('raw',secret,{name:'HMAC',hash:'SHA-1'},false,['sign']);
+ const sig=new Uint8Array(await crypto.subtle.sign('HMAC',key,buf));const o=sig[19]&15;
+ const code=((sig[o]&127)<<24|(sig[o+1]<<16)|(sig[o+2]<<8)|sig[o+3])%1000000;
+ $('totp').textContent=String(code).padStart(6,'0').replace(/(\d{3})(\d{3})/,'$1 $2')}catch(e){$('totp').textContent='------'}}
+function tickTotp(){const left=30-Math.floor(Date.now()/1000)%30;$('totpLeft').textContent=left+'s left';
+ $('totpBar').style.width=(left/30*100)+'%';if(left===30||$('totp').textContent==='------')totp()}
+$('copyTotp').onclick=async()=>{try{await navigator.clipboard.writeText($('totp').textContent.replace(' ',''));toast('TOTP code copied')}catch(e){toast('Clipboard not available')}};
+renderItems();generate();totp();setInterval(tickTotp,1000);tickTotp();
+if(location.search.includes('selftest')){(async()=>{const out=[];const assert=(n,c)=>out.push((c?'PASS ':'FAIL ')+n);
+ $('master').value='demo-master-123';$('unlock').click();assert('demo unlock',unlocked);
+ assert('sample items rendered',document.querySelectorAll('.item').length>=5);
+ $('nTitle').value='Selftest';$('nPass').value='Fictional!234';$('addItem').click();
+ assert('item added in memory',items.length===6);
+ assert('nothing in localStorage',!Object.keys(localStorage).some(k=>k.toLowerCase().includes('vault')));
+ $('health').click();assert('health report', $('healthOut').textContent.includes('Reused'));
+ assert('generator output',$('genOut').value.length===18);
+ await totp();assert('totp 6 digits',/^\d{3} \d{3}$/.test($('totp').textContent));
+ $('lock').click();assert('lock wipes added items',!unlocked&&items.length===5);
+ document.title='SELFTEST '+(out.every(s=>s.startsWith('PASS'))?'PASS':'FAIL');$('selftest').textContent='SELFTEST '+out.join(' | ')})()}
+</script></body></html>
